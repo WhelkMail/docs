@@ -11,16 +11,17 @@ WhelkMail is a client, not a mail server. These are the deliberate boundaries an
 
 - No IMAP IDLE. Folder lists are served from the D1/SQLite mirror and a background sync refreshes new mail and flags. While a sync is in progress, the client polls the lightweight sync status with backoff and refreshes the list when new UIDs, backfill progress or the folder state change. Sync can also be started manually from Settings. The scheduler wakes up every minute and syncs each account with automatic sync enabled at its own interval (1, 2, 5, 10, 15 or 30 minutes; new IMAP accounts enable it by default).
 - The first open of an account bootstraps the newest messages from the provider; afterwards the folder list comes from D1. Sync uses UIDNEXT and bounded backfill windows instead of scanning every UID on each run.
-- Search runs against the D1/SQLite mirror across Inbox, Sent, Drafts and Spam, with an optional per-folder scope, and also matches contacts. Matching is a case-insensitive substring test (`LIKE`), not a full-text index: no stemming and no fuzzy matching.
+- Search runs against the D1/SQLite mirror across Inbox, Sent, Drafts and Spam, plus custom folders once they have been synced, with an optional per-folder scope, and also matches contacts. Matching is a case-insensitive substring test (`LIKE`), not a full-text index: no stemming and no fuzzy matching.
 - IMAP bodies are indexed progressively (a few per sync chunk, plus every message you open), so a search matches body text only for messages that have been indexed so far; the rest still match sender, recipients and subject.
 - Lists and search results are paginated with a keyset cursor (`Load more messages` at the bottom of the list) instead of one fixed 100-message cap.
 
 ## Mailbox features
 
-- Inbox, Sent, Drafts and Spam are available as folders. Messages can be selected in bulk, deleted, moved to Inbox/Spam/Trash, or marked as spam from the reading pane.
+- Inbox, Sent, Drafts and Spam are always available. Custom IMAP folders are optional and off by default: when **Show IMAP folders** is enabled, the sidebar lists provider mailboxes, a folder can be created, opened, searched and used as a move destination, and it syncs on first open. `\Noselect` parents are hidden; naming and special-use flags vary by provider.
+- Messages can be selected in bulk and marked read or unread; the toolbar shows only the applicable action when the selection is uniform. **Mark all as read** works per folder. Delete, spam and move are available as before; moves can target Inbox/Spam/Trash or a custom folder when the folder view is enabled.
 - Recent message bodies (up to 512 KB) are cached in D1/SQLite for up to 3 days; larger messages and attachments are re-read from the provider unless a long-term archive is configured. Inline `cid:` images are embedded in the detail response.
 - A label view uses the D1/SQLite mirror when available and falls back to fetching the labeled UIDs from the provider.
-- Mirrored IMAP metadata is kept indefinitely by default. Settings → Appearance can limit it to a retention window: older messages are removed from the D1/SQLite mirror (never from the provider, and never drafts), together with their label assignments. Pruned messages disappear from lists, search and label views; only a direct message link still opens one. **Download metadata again** clears the sync cursors so the mirror is rebuilt from the provider, but their labels are not restored. The archive copy in R2/S3/Drive is left untouched.
+- Mirrored IMAP metadata is kept indefinitely by default. Settings → General can limit it to a retention window: older messages are removed from the D1/SQLite mirror (never from the provider, and never drafts), together with their label assignments. Pruned messages disappear from lists, search and label views; only a direct message link still opens one. **Download metadata again** clears the sync cursors so the mirror is rebuilt from the provider, but their labels are not restored. The archive copy in R2/S3/Drive is left untouched.
 - Filters run whenever a folder is loaded and when a sync ingests new messages, in every folder. Matching uses From/To/Subject/snippet, not the full message body. Word criteria are skipped until the snippet is known and re-evaluated after the body is indexed; `To` matching also reads forwarding headers (`Delivered-To`, `X-Original-To`, `X-Forwarded-For`, `Received ... for`). Forwarding matches are taken from the inbox only.
 - Forwarding, the vacation responder and provider deletion run from the scheduler, so they require the same setup as Web Push. The responder also runs when a client syncs new inbox mail, but nobody answers while the app is closed. They only act on new incoming messages detected after the initial sync.
 
@@ -44,7 +45,7 @@ WhelkMail is a client, not a mail server. These are the deliberate boundaries an
 
 ## HTML rendering
 
-- HTML bodies are rendered in a sandboxed frame. Remote images are blocked by default and can be enabled per message. Links open in a new tab; scripts and forms are disabled.
+- HTML bodies are rendered in a sandboxed frame. Remote images are blocked by default and can be enabled per message. Links open in a new tab; scripts and forms are disabled. The dark theme changes the frame's CSS only and offers **Show original colors** per message.
 - Small inline `cid:` images are embedded in the detail response; larger ones fall back to the authenticated attachment endpoint, which uses the D1 body cache when the message fits.
 
 ## Deployment and operations

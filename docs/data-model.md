@@ -47,7 +47,7 @@ Fields include folder, addresses JSON, subject, snippet, body text/HTML, size, s
 
 `labels` stores the custom label definitions (name, color). Labels are shared across every account, which keeps one unified taxonomy. `message_labels` stores assignments keyed by the app message id (`i_<account>.<folder>.<uid>` for IMAP, `r_<uuid>` for relay messages).
 
-IMAP assignments survive page reloads but refer to IMAP UIDs; if a mailbox changes UIDVALIDITY, reassign labels on affected messages. Deleting a label removes the related assignments and filter references.
+IMAP assignments survive page reloads but refer to IMAP UIDs. When a message moves between folders, the target sync copies the assignments through `stable_key` (the RFC `Message-ID`, or a deterministic fallback) and removes the old row, so labels follow the move. A `UIDVALIDITY` reset cannot transfer them and loses the assignments. Deleting a label removes the related assignments and filter references.
 
 ## `filters`
 
@@ -71,9 +71,9 @@ One row per replied message: `id`, `account_id`, `message_id`, `sender_email`, `
 
 ## `imap_sync` and `imap_messages`
 
-`imap_messages` mirrors IMAP message metadata (headers, flags, size, attachment flag, conversation key) in D1. `imap_sync` stores the per-account/per-folder cursor: `uid_validity`, `max_uid`, `min_uid`, `backfill_done`, status, error, counts and last sync time.
+`imap_messages` mirrors IMAP message metadata (headers, flags, size, attachment flag, conversation key) in D1. `imap_sync` stores the per-account/per-folder cursor: `uid_validity`, `max_uid`, `min_uid`, `backfill_done`, status, error, counts and last sync time. The `folder` value is a standard alias (`inbox`, `sent`, `draft`, `spam`) or a custom key `c:<URL-encoded IMAP name>`. Custom rows exist only when the optional IMAP folder view is enabled and the folder has been opened or synced.
 
-The sync is resumable and chunked (40 metadata messages per request, 8 when body archiving is enabled). It reads `UIDNEXT` from `SELECT`, fetches new UIDs above `max_uid`, and backfills older messages through bounded UID windows instead of running `UID SEARCH ALL` on every pass. Each run also refreshes flags for the most recent window, so read/unread changes made by other clients land in D1.
+The sync is resumable and chunked (40 metadata messages per request, 8 when body archiving is enabled). It reads `UIDNEXT` from `SELECT`, fetches new UIDs above `max_uid`, and backfills older messages through bounded UID windows instead of running `UID SEARCH ALL` on every pass. A sparse mailbox widens the window downwards until it finds an older neighbour; it never falls back to sequence order, which would skip the middle of the mailbox. New-mail detection counts only UIDs above `max_uid`, because a `maxUid+1:*` search includes the highest existing UID even when it is below the range (RFC 3501 §6.4.8). If a folder is marked done but holds fewer rows than the provider (`synced < exists`), the next resume rewinds `min_uid` to `max_uid` and refills the gap; this can re-fetch existing rows once. Each run also refreshes flags for the most recent window, so read/unread changes made by other clients land in D1.
 
 A folder synced in `partial` state keeps receiving backfill chunks after a short retry interval, independently of the 60-second refresh of new mail. A row in `imap_sync_locks` (with a 5-minute expiry and an owner token) prevents two Workers isolates from running the same folder at the same time; the owner renews the expiry during long phases and only the owner can release it. Expired locks are removed by the cron worker. If the lock table or owner column is missing the sync still runs unlocked.
 
@@ -91,11 +91,11 @@ The folder list reads from `imap_messages` first. Opening a folder does not bloc
 
 ### Metadata retention
 
-`app_settings.metadata_retention_days` is `0` by default (keep everything) and is edited from Settings → Appearance. When set, the cron worker deletes `imap_messages` rows older than the window (never drafts, never anything on the provider) together with their `message_labels` rows, in batches of 500 up to 5.000 per run.
+`app_settings.metadata_retention_days` is `0` by default (keep everything) and is edited from Settings → General. When set, the cron worker deletes `imap_messages` rows older than the window (never drafts, never anything on the provider) together with their `message_labels` rows, in batches of 500 up to 5.000 per run.
 
 Pruned messages no longer appear in folder lists, search results or label views, and the incremental sync does not pull them back because it tracks `max_uid`/`min_uid` instead of re-scanning UIDs. Only a direct message id still opens one, because reading a message falls back to IMAP when the mirror has no row. The R2/Drive archive copy is untouched, and lowering then raising the window does not restore the removed rows.
 
-Each pruning run is recorded in `app_settings.retention_stats` (`lastRunAt`, `lastDeleted`, `deletedTotal`, `cutoff`), read by `GET /api/retention` and shown in Settings → Appearance. `POST /api/retention` with an optional `{ accountId }` clears the `imap_sync` cursors of the IMAP accounts and queues a sync, so the next runs walk the mailbox again and recreate the pruned rows. Label assignments are not recovered, and a full rescan costs one metadata chunk per folder per sync run.
+Each pruning run is recorded in `app_settings.retention_stats` (`lastRunAt`, `lastDeleted`, `deletedTotal`, `cutoff`), read by `GET /api/retention` and shown in Settings → General. `POST /api/retention` with an optional `{ accountId }` clears the `imap_sync` cursors of the IMAP accounts and queues a sync, so the next runs walk the mailbox again and recreate the pruned rows. Label assignments are not recovered, and a full rescan costs one metadata chunk per folder per sync run.
 
 ### Body archive
 
@@ -117,7 +117,7 @@ Provider cleanup only runs when `archive_imap_bodies` and `delete_after_archive`
 
 ## `app_settings`
 
-Key/value store for deployment-wide preferences: signatures (`default_signature`, `default_signature_html`, `signature_mode`), contacts autocomplete (`contact_auto_add`), vacation responder (`auto_reply_mode`, `auto_reply_enabled`, `auto_reply_subject`, `auto_reply_body`, `auto_reply_body_html`), remote images (`allow_remote_images`), retention (`metadata_retention_days`, `retention_stats`), 2FA material, and the release check (`update_check` cache, `update_notice_dismissed`).
+Key/value store for deployment-wide preferences: signatures (`default_signature`, `default_signature_html`, `signature_mode`), contacts autocomplete (`contact_auto_add`), the optional IMAP folder view (`show_imap_folders`, off by default), vacation responder (`auto_reply_mode`, `auto_reply_enabled`, `auto_reply_subject`, `auto_reply_body`, `auto_reply_body_html`), remote images (`allow_remote_images`), retention (`metadata_retention_days`, `retention_stats`), 2FA material, and the release check (`update_check` cache, `update_notice_dismissed`).
 
 `signature_mode` is `shared` (default) or `per_account`:
 

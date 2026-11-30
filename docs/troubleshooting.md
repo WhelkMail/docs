@@ -56,6 +56,11 @@ description: Common WhelkMail symptoms, likely causes and fixes for accounts, de
 | Filter matches old mail but not new mail | The filter likely uses `To` with a forwarding domain. Confirm the forwarding headers (`Delivered-To`, `X-Forwarded-For`, `Received ... for`) are present and run a sync; see [Labels and filters](labels-filters) |
 | Other contacts badge never appears | Migration 032 (`contacts.source`) is missing. Contacts still save; run `npm run db:migrate:remote` to enable the badge |
 | Sending does not add the recipient to contacts | Settings -> General has "I add contacts myself", or the address belongs to one of the configured accounts |
+| IMAP folders do not appear in the sidebar | Enable **Settings -> General -> Layout -> Show IMAP folders**. Only IMAP accounts have folders; relay accounts do not. The list is loaded after the account is selected |
+| A custom folder is missing from Move to | In the list, custom targets appear only when every selected message belongs to one account; mixed-account selections offer Inbox/Spam/Trash only. The reading pane uses the open message's account |
+| Read/unread actions are missing | Drafts and relay accounts have no provider read state. **Mark all as read** is hidden in All accounts, label views and during search. Update to 1.6.0 for the context-aware buttons |
+| Dark HTML email is hard to read | Use the Palette button in the reading pane to show the message's original colors |
+| A sparse mailbox stays partial after upgrading | 1.5.2+ repairs a mirror whose backfill is marked done but holds fewer rows than the provider; it may re-fetch headers once. If it still stays partial, check the folder's `synced`/`total` in `imap_sync` |
 | Typing an address does not show suggestions | Suggestions start after the first character and use prefix matching; `m` does not match `indirizzo@gmail.com` |
 | Enter in a recipient sends the message | Update to 1.3.0: Enter commits the address or picks the highlighted suggestion; only a click on **Send** sends |
 | vCard import fails | The card needs a valid email and migration 035 must be applied. vCard 3.0/4.0 are detected automatically; uncommon encodings are not decoded |

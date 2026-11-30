@@ -10,7 +10,7 @@ This page walks through the main request flows between the React client, Pages F
 ## List messages
 
 1. `GET /api/messages?accountId=all&folder=inbox`
-2. The list is served from the D1 mirror first. If the folder has never been synced, the request bootstraps the newest headers from IMAP; otherwise a stale folder returns the cached list immediately and schedules a background sync.
+2. The list is served from the D1 mirror first. If the folder has never been synced, the request bootstraps the newest headers from IMAP; otherwise a stale folder returns the cached list immediately and schedules a background sync. A folder is a standard alias or a custom key `c:<encoded IMAP name>`; opening a custom folder for the first time syncs it like a standard one when the optional folder view is enabled.
 3. The sync reads `UIDNEXT` from `SELECT` and fetches new UIDs plus bounded backfill windows instead of running `UID SEARCH ALL` on every pass. `BODYSTRUCTURE` is parsed locally to detect attachments without downloading message bodies.
 4. Headers are parsed with `postal-mime`; results from all accounts are merged and sorted. Relay accounts contribute their D1 `messages` rows.
 5. The merge sorts with `compareByDateDesc` (`sent_at` descending, `id` descending) — the same order as the SQL `ORDER BY sent_at DESC, id DESC` and the keyset cursor (`sent_at < ? OR (sent_at = ? AND id < ?)`). The two sides must agree: with an ascending tie-break, two messages sharing a timestamp would be returned twice and, after the client deduplicates with `mergePage`, silently disappear from the list.
@@ -18,7 +18,7 @@ This page walks through the main request flows between the React client, Pages F
 
 ## Search
 
-1. `GET /api/messages/search?q=...` returns matching messages from the D1 mirror (Inbox, Sent, Drafts, Spam, optionally one folder) plus matching contacts.
+1. `GET /api/messages/search?q=...` returns matching messages from the D1 mirror (Inbox, Sent, Drafts, Spam, and custom folders once they have been synced, optionally one folder) plus matching contacts.
 2. Matching is a case-insensitive **substring** test (`lower(column) LIKE ?`), not a tokenized full-text index: no stemming, no fuzzy matching, and every term must appear inside the searched columns (`subject`, `snippet`, `from_email`, `from_name`, `to_json`, `cc_json`, and `search_text` or `body_text`).
 3. `imap_messages.search_text` keeps up to 4.000 characters of body text, filled when a body is parsed (message opened, archived, or snippet backfill). Search therefore matches body words only for messages indexed so far; the rest still match sender, recipients and subject. Relay rows search their stored `body_text`.
 4. Results are paginated with the same `(date, id)` cursor and merge order as the list endpoint.
@@ -28,14 +28,21 @@ This page walks through the main request flows between the React client, Pages F
 1. `GET /api/messages/:id`
 2. The ID encodes the account, folder and UID (`i_<account>.<folder>.<uid>`) or a relay row (`r_<uuid>`).
 3. The raw MIME is served from the D1 body cache when available, then from the R2/Drive archive, then from IMAP. A body fetched from IMAP or the archive is stored in the D1 cache (up to 512 KB) to make later opens and attachment requests fast.
-4. Text, HTML and attachment metadata are returned. The message is marked `\Seen` for Inbox and Spam items. Cache/archive hits update D1 immediately and mark the provider asynchronously, so the HTTP response does not wait for a second IMAP connection.
-5. HTML is rendered by the client in a sandboxed iframe with a restrictive CSP; scripts and forms are disabled. Remote images are blocked by default and can be enabled per message. Small `cid:` images are embedded as data URIs in the detail response; larger ones fall back to the authenticated attachment endpoint.
+4. Text, HTML and attachment metadata are returned. The message is marked `\Seen` in every IMAP folder except Drafts, including custom folders. Cache/archive hits update D1 immediately and mark the provider asynchronously, so the HTTP response does not wait for a second IMAP connection.
+5. HTML is rendered by the client in a sandboxed iframe with a restrictive CSP; scripts and forms are disabled. Remote images are blocked by default and can be enabled per message. Small `cid:` images are embedded as data URIs in the detail response; larger ones fall back to the authenticated attachment endpoint. Dark mode only changes the CSS inside the same sandbox; the Palette button switches the message back to its original colors.
+
+## Read/unread actions
+
+1. `POST /api/messages/seen` with `{ ids, seen }` for a selection, or `{ accountId, folder, seen }` for the whole folder.
+2. IMAP ids are grouped by account and folder; the server writes `UID STORE <uids> +FLAGS|-FLAGS (\Seen)`. The folder-wide form uses `UID STORE 1:*` so it also reaches messages outside the current page.
+3. `imap_messages.unread` is updated immediately and the folder sync is queued; the list recomputes its bold state without waiting for the provider round trip.
+4. Drafts and send-only relay messages have no provider read state and are rejected. The list toolbar shows only the applicable action when the selection is uniformly read or unread, and both actions for mixed selections; the header offers **Mark all as read** for a specific account, outside label/search views. The reading pane uses the same toggle.
 
 ## Message actions
 
-1. `POST /api/messages/actions` with `{ ids, action: "delete" | "spam" | "move", target?: "inbox" | "spam" | "trash" }`.
+1. `POST /api/messages/actions` with `{ ids, action: "delete" | "spam" | "move", target?: "inbox" | "spam" | "trash" | "<custom folder key>" }`.
 2. IMAP messages are grouped by account and folder; one connection copies the UIDs to the target with `UID COPY` and removes them from the source with `UID STORE +FLAGS (\Deleted)` plus `UID EXPUNGE`.
-3. Delete moves the message to the provider Trash; spam moves it to the `\Junk` folder; not-spam moves it back to Inbox.
+3. Delete moves the message to the provider Trash; spam moves it to the `\Junk` folder; not-spam moves it back to Inbox. With the optional folder view enabled, a custom `c:` key is accepted from the list Move to menu (when every selected message belongs to one account) and from the reading pane. Send-only accounts keep the three standard targets.
 4. The D1 mirror is updated and the source/target folders are queued for sync. Moved rows stay in D1 until the target sync transfers labels through `stable_key`, then the source sync prunes them.
 
 ## Send

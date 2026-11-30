@@ -35,13 +35,15 @@ Connect Gmail, Outlook, iCloud, Fastmail, Yahoo or a custom domain and get a fam
 
 ### Inbox experience
 
-- Message list with a full-width reading view or an optional right-side reading pane, plus Gmail-style multi-select for delete, move and spam actions.
+- Message list with a full-width reading view or an optional right-side reading pane, Gmail-style multi-select, and context-aware read/unread actions: when the selection is uniformly read or unread, the toolbar shows only the action that applies, and **Mark all as read** works per folder.
 - Inbox, Sent, Drafts and Spam with autosave and reopenable drafts.
+- Optional **IMAP folders** (off by default): list the provider's mailboxes in the sidebar, create a folder, open and search it, and use it as a **Move to** destination. Labels remain the primary taxonomy; enable the view in Settings → General → Layout.
 - Gmail-style conversations using RFC `References` when available and a subject fallback otherwise.
 - HTML bodies in a sandboxed frame with optional remote images and attachment indicators from `BODYSTRUCTURE`.
 - Rich-text composer with bold, lists, links and quotes; the default rich/plain format is saved per device, and Enter in a recipient never sends the message.
 - Installable PWA, mobile drawer layout and Web Push notifications with per-account/folder preferences.
-- English by default, Italian available; the dictionary is extensible.
+- **System / Light / Dark** appearance, remembered per device; HTML mail gets a dark rendering with a **Show original colors** toggle.
+- English by default, with Italian and Brazilian Portuguese available; the dictionary is extensible.
 
 ### Accounts and sending
 
@@ -55,6 +57,7 @@ Connect Gmail, Outlook, iCloud, Fastmail, Yahoo or a custom domain and get a fam
 ### Organization
 
 - Gmail-style labels shared across all accounts.
+- Optional server-side IMAP folders, separate from labels, for users who also file mail on the provider. They are off by default and can be enabled in Settings → General → Layout.
 - Per-account automatic labels, stored as editable match-all filters. A relay account's label follows its alias into the IMAP mailbox that receives the forwarded mail.
 - Structured contacts with name, company, job title, phone, address, website, birthday, extra emails/phones and notes; vCard 3.0/4.0 import with automatic version detection, vCard 3.0 default export and 4.0 optional.
 - Gmail-style **Other contacts** for autocomplete, with an explicit Add to contacts entry while typing and silent addition when replying.

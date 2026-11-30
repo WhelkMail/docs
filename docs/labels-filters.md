@@ -13,9 +13,20 @@ Messages carry `accountId`, `accountName` and `accountEmail`. The unified view s
 
 Custom labels are separate and user-defined, shared across accounts. They can be created from the sidebar or from the filter editor.
 
-Clicking a label opens a label view: the API reads `message_labels`, groups the assigned message ids by account and folder, fetches those IMAP UIDs directly from the provider and merges them with relay messages. The view therefore covers Inbox, Sent, Drafts and Spam across the selected accounts, like Gmail, without mirroring the whole mailbox locally. Removed or expunged messages simply disappear from the view.
+Clicking a label opens a label view: the API reads `message_labels`, groups the assigned message ids by account and folder, fetches those IMAP UIDs directly from the provider and merges them with relay messages. The view therefore covers the standard folders, and custom folders once enabled, across the selected accounts, like Gmail, without mirroring the whole mailbox locally. Removed or expunged messages simply disappear from the view.
 
-When a message moves to another folder on the provider, its UID changes and the local label assignment no longer applies. The optional IMAP metadata sync mirrors headers and UIDs, but labels still follow the UID, so a move can lose the local assignment until the message is labeled again.
+When a message moves to another folder on the provider, its UID changes. The target sync copies the label assignments through `stable_key` and removes the old row, so labels follow the move as long as the message exposes the same `Message-ID` (or the deterministic fallback). A `UIDVALIDITY` reset loses them.
+
+## Custom IMAP folders (optional)
+
+WhelkMail is label-first: the provider folder view is **off by default**. Enable it in **Settings → General → Layout → Show IMAP folders**.
+
+- The sidebar lists selectable mailboxes from each IMAP account. Create a folder with the **+** next to the account, open it to sync it, and search it from the list or the search scope selector.
+- Custom folders are also **Move to** destinations. In the list toolbar they appear when every selected message belongs to one account; a mixed-account selection offers only Inbox/Spam/Trash. The reading pane has the same menu for the open message's account.
+- Standard folders keep their aliases and provider-specific names; custom folders use a stable `c:` key, and non-selectable `\Noselect` parents are hidden.
+- Turning the setting off hides the section, the custom move targets and the custom search scopes, but deletes nothing from the provider or the local database.
+
+Labels and folders are different tools: a label is an app-side, cross-account tag that does not move the message, while a folder move is a server-side `UID COPY`/`EXPUNGE` that other mail clients can see. The target sync still transfers the label assignments through `stable_key`.
 
 ## Automatic account labels
 
@@ -32,7 +43,7 @@ Automatic filtering is managed in Settings -> Filters. A filter with an empty `a
 - Criteria are ANDed and matching is case-insensitive.
 - Match fields: From, To, Subject, words, words that must not appear, and attachment presence.
 - Actions can apply one or more labels, forward to recipients, or both, like Gmail.
-- Matching runs whenever a folder is listed and whenever the sync ingests new messages, in every folder: Inbox, Sent, Drafts, Trash and Spam.
+- Matching runs whenever a folder is listed and whenever the sync ingests new messages, in every synced folder: Inbox, Sent, Drafts, Spam and, when the optional folder view is enabled, custom folders.
 - Applying a filter to mail already received walks the IMAP mirror and the local `messages` rows, so relay sent copies and drafts are covered too.
 - The match text covers sender, recipients, subject and snippet, **not** the full body. A message mirrored from headers only has an empty snippet: word criteria are not decided yet and are re-evaluated as soon as the body is indexed. The list endpoint re-applies filters to the visible messages as a safety net, so a failed sync chunk does not leave the page unlabelled.
 - The IMAP header fetch includes the forwarding headers (`Delivered-To`, `X-Delivered-To`, `X-Original-To`, `Envelope-To`, `X-Envelope-To`, `X-Forwarded-To`, `X-Forwarded-For`, `Resent-To`, `Apparently-To` and `Received ... for`). A filter on **To** therefore matches a forwarding alias even when the forwarder rewrites the original `To`.
