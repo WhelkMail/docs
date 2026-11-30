@@ -11,7 +11,7 @@ WhelkMail is a **webmail client**, not a mail server.
 
 - It connects to existing mailboxes through IMAP and SMTP.
 - It does not receive mail directly, does not run an MTA, and does not listen on ports 25/143/993/465/587.
-- It does not create mailboxes. Thunderbird and mobile clients can keep connecting to the same provider independently.
+- It does not create mailboxes or run a mail server. When the optional IMAP folder view is enabled it can create folders inside an existing mailbox; Thunderbird and mobile clients can keep connecting to the same provider independently.
 - For domains with no SMTP, a separate **relay account** type sends through an HTTP email API and keeps sent copies/drafts on Google Drive, R2/S3 or in the Sent/Drafts folders of another IMAP account. Cloudflare Email Service is available as an experimental relay.
 
 ## High-level diagram
@@ -84,7 +84,7 @@ worker/wrangler.toml.example  Pages cron worker template (the real file is gitig
 - **Provider-first by default.** Messages, sent copies, drafts and attachments stay on the mail provider. Local copies are caches or opt-in archives.
 - **No IMAP IDLE.** Serverless targets cannot hold a long-lived connection across requests, so metadata is mirrored into D1/SQLite and refreshed in bounded chunks. Docker uses the same bounded-refresh model for consistency.
 - **One shared app password.** WhelkMail is a personal / small-team tool, not a multi-tenant service.
-- **One unified taxonomy.** Labels, contacts and signatures are shared across accounts. Filters are global by default but can be scoped to one account; the automatic account label is one of these scoped filters.
+- **Labels first, server folders optional.** Labels, contacts and signatures are shared across accounts. Provider IMAP folders are an opt-in per-account view (`show_imap_folders`, off by default) for users who also file mail on the server. Filters are global by default but can be scoped to one account; the automatic account label is one of these scoped filters.
 
 ## Related
 

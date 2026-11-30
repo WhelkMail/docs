@@ -86,6 +86,7 @@ Some preferences are stored in the `app_settings` table instead of environment v
 
 - `default_signature`, `default_signature_html`, `signature_mode` — shared signature or one per account, plain text plus rich HTML.
 - `contact_auto_add` — Gmail-style Other contacts from sent recipients. On by default; `0` leaves the address book manual.
+- `show_imap_folders` — expose the provider's IMAP folders in the sidebar and as move/search destinations. Off by default for label-first setups; enabling it does not require a migration.
 - `auto_reply_mode`, `auto_reply_enabled`, `auto_reply_subject`, `auto_reply_body`, `auto_reply_body_html` — shared vacation responder. See [Auto-reply](auto-reply).
 - `allow_remote_images` — global default for remote images.
 - `metadata_retention_days`, `retention_stats` — metadata retention window and last cleanup.
@@ -126,6 +127,15 @@ minimum is `APP_PASSWORD`, `TOKEN_ENC_KEY` and `PUBLIC_ORIGIN`; add `S3_*` for
 the archive, OAuth/relay/VAPID values when needed, and set `CRON_ENABLED=false`
 if the scheduler should not run. `PUBLIC_ORIGIN` must match the public URL when
 a reverse proxy terminates TLS.
+
+## Per-device preferences
+
+These live in the browser's `localStorage`, not in D1, so each device can differ:
+
+- `whelkmail_locale` — `en` (default), `it` or `pt-BR`.
+- `whelkmail.theme` — `system` (default), `light` or `dark`. While set to `system`, the app follows `prefers-color-scheme`.
+- `mc_reading_pane` — full-width reading view or the right-side pane.
+- `mc_compose_rich` — default rich or plain composer.
 
 ## OAuth
 

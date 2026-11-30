@@ -100,15 +100,15 @@ CI runs the same four steps on every push to `main` and every pull request, plus
 
 ## Releases
 
-The version lives in `package.json` (mirrored in `package-lock.json`) and `APP_VERSION` in `shared/version.ts`; a test keeps the two source values in step.
+The version lives in `package.json` (mirrored in `package-lock.json`) and `APP_VERSION` in `shared/version.ts`; a test keeps the two source values in step, and CI rejects a release tag that does not match `APP_VERSION` and `package.json`.
 
 1. Bump both to the new semantic version.
 2. Run the four checks above, then publish to the public repository.
 3. Create the tag and the release on GitHub:
 
    ```bash
-   git tag 1.5.0
-   git push public 1.5.0
+   git tag 1.6.0
+   git push public 1.6.0
    ```
 
    Then publish the release from the tag on [github.com/WhelkMail/WhelkMail/releases](https://github.com/WhelkMail/WhelkMail/releases). Mark the tag as a prerelease when it is a beta: `/releases/latest` skips prereleases, so installations are not told about them.
@@ -177,7 +177,7 @@ The public repository must not contain:
 ## Internationalization
 
 - Default locale: English.
-- Italian included.
+- Italian and Brazilian Portuguese (`pt-BR`) included.
 - Choice persisted in `localStorage` (`whelkmail_locale`, falling back to the legacy `mc_locale`).
 - UI strings live in `src/i18n.tsx`; add a locale object and a `LOCALES` entry to extend.
 - Provider/server error strings are not translated.
