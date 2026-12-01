@@ -71,7 +71,7 @@ One row per replied message: `id`, `account_id`, `message_id`, `sender_email`, `
 
 ## `imap_sync` and `imap_messages`
 
-`imap_messages` mirrors IMAP message metadata (headers, flags, size, attachment flag, conversation key) in D1. `imap_sync` stores the per-account/per-folder cursor: `uid_validity`, `max_uid`, `notified_uid`, `min_uid`, `backfill_done`, status, error, counts and last sync time. `max_uid` records what the mirror has fetched; `notified_uid` is the automation cursor — the highest UID whose filters, forwarding, auto-reply, provider cleanup and push notification have run — kept separate so a sync started from the UI cannot hide new mail from the cron. The `folder` value is a standard alias (`inbox`, `sent`, `draft`, `spam`) or a custom key `c:<URL-encoded IMAP name>`. Custom rows exist only when the optional IMAP folder view is enabled and the folder has been opened or synced.
+`imap_messages` mirrors IMAP message metadata (headers, flags, size, attachment flag, conversation key) in D1. `imap_sync` stores the per-account/per-folder cursor: `uid_validity`, `max_uid`, `notified_uid`, `automation_ready`, `min_uid`, `backfill_done`, status, error, counts and last sync time. `max_uid` records what the mirror has fetched; `notified_uid` is the automation cursor — the highest UID whose filters, forwarding, auto-reply, provider cleanup and push notification have run — kept separate so a sync started from the UI cannot hide new mail from the cron. `automation_ready` is a separate initialisation flag (0 is a valid cursor, so it cannot double as "not seeded"); it is set when a folder is first established and reset on a UIDVALIDITY change. The `folder` value is a standard alias (`inbox`, `sent`, `draft`, `spam`) or a custom key `c:<URL-encoded IMAP name>`. Custom rows exist only when the optional IMAP folder view is enabled and the folder has been opened or synced.
 
 The sync is resumable and chunked (40 metadata messages per request, 8 when body archiving is enabled). It reads `UIDNEXT` from `SELECT`, fetches new UIDs above `max_uid`, and backfills older messages through bounded UID windows instead of running `UID SEARCH ALL` on every pass. A sparse mailbox widens the window downwards until it finds an older neighbour; it never falls back to sequence order, which would skip the middle of the mailbox. New-mail detection counts only UIDs above `max_uid`, because a `maxUid+1:*` search includes the highest existing UID even when it is below the range (RFC 3501 §6.4.8). If a folder is marked done but holds fewer rows than the provider (`synced < exists`), the next resume rewinds `min_uid` to `max_uid` and refills the gap; this can re-fetch existing rows once. Each run also refreshes flags for the most recent window, so read/unread changes made by other clients land in D1.
 
@@ -128,11 +128,16 @@ Key/value store for deployment-wide preferences: signatures (`default_signature`
 
 `auto_reply_mode` is `shared` (default) or `per_account` and is documented in [Auto-reply](auto-reply).
 
+## Archive and automation state
+
+- `archived_messages` — independent index of archived bodies: the account, the original mirror id, the Message-ID and sender/subject/date, plus `storage_driver` and `storage_key`. It keeps the storage reference after the mirror row is deleted (retention, prune after a folder move, a UIDVALIDITY reset), so an archived copy stays traceable and an account purge can still remove its object. A configuration import does not clear it. Removing an object uses only its recorded backend; an unknown/legacy driver is attempted on both, and the reference is kept when a backend is unavailable or a removal fails, rather than dropped on a false success.
+- `automation_tasks` — durable queue for the side effects that send externally (`forward`, `auto_reply`). A task is claimed atomically before it runs, retried with backoff on a definite failure, and recorded as `unknown` (never retried) when the send may have completed. `forward_log` and `auto_reply_log` keep the per-send status that prevents duplicates.
+
 ## Security tables
 
-- `sessions` — SHA-256 hashes of server-side session IDs.
+- `sessions` — SHA-256 hashes of server-side session IDs, with a 7-day absolute TTL and a 3-day inactivity expiry (`last_seen_at` slides on activity).
 - `login_attempts` — rate limiting per IP.
-- `oauth_states` — one-time OAuth state with a 10-minute TTL.
+- `oauth_states` — one-time OAuth state with a 10-minute TTL; also holds the single-use 2FA login challenge nonce. Consumption is an atomic conditional update.
 - `imap_sync_locks` — cross-isolate sync lock.
 - `schema_migrations` — applied migration registry.
 - `storage_cleanup_log` — objects that could not be removed during account deletion.

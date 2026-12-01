@@ -282,6 +282,9 @@ from what is missing. Recent migrations:
 | `034_rich_signature_autoreply` | signature and auto-reply HTML (1.3.0) |
 | `035_contact_vcard_fields` | structured vCard contact fields (1.3.0) |
 | `036_automation_cursor` | `imap_sync.notified_uid` automation cursor (1.6.4) |
+| `037_archived_messages` | independent archive index (`archived_messages`) so storage references survive mirror pruning (1.7.0) |
+| `038_automation_tasks` | durable automation queue (`automation_tasks`) with retry and unknown handling (1.7.0) |
+| `039_automation_ready` | `imap_sync.automation_ready` explicit cursor-initialisation flag (1.7.0) |
 
 Run `npm run db:migrate:remote` (Cloudflare) or restart the container (Docker).
 To force a starting point on D1:
@@ -322,10 +325,13 @@ docker run --rm -v whelkmail_whelkmail-data:/data -v "$PWD":/backup alpine \
 
 ### Secret rotation
 
-- Rotating `APP_PASSWORD` does not revoke existing sessions; they expire after
-  7 days. Delete rows in `sessions` to revoke immediately.
-- Rotating `TOKEN_ENC_KEY` invalidates all stored credentials, sessions and
-  pending OAuth states. Users must re-enter passwords and reconnect OAuth.
+- Rotating `APP_PASSWORD` does not revoke existing sessions; they end after 3
+  days without activity or at the 7-day absolute TTL. Delete rows in `sessions`
+  to revoke immediately.
+- Rotating `TOKEN_ENC_KEY` makes all stored credentials and the encrypted TOTP
+  secret unreadable. Users must re-enter passwords, reconnect OAuth accounts and
+  set up 2FA again (existing recovery codes still sign in until then). It does
+  not invalidate sessions or pending OAuth states.
 
 ---
 

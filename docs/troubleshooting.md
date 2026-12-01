@@ -27,8 +27,10 @@ description: Common WhelkMail symptoms, likely causes and fixes for accounts, de
 | `D1_ERROR: no such table: accounts` | Apply the schema and record the baseline: `npm run db:init:remote` |
 | `no such table: accounts` on Docker | The container could not write `/data`; check the volume permissions and `DB_PATH`, then restart |
 | `D1_ERROR: no such table: labels` / `message_labels` / `app_settings` / `filters` / `contacts` / `auto_reply_log` / `imap_sync` / `imap_messages` / `push_subscriptions` / `push_prefs` / `forward_log` / `deletion_log` / `sessions` / `login_attempts` / `oauth_states` / `imap_body_cache` / `imap_sync_locks` / `schema_migrations` | Run `npm run db:migrate:remote`: migrations already recorded are skipped |
-| `D1_ERROR: no such column: archive_imap_bodies` / `archive_key` / `imap_archive_driver` / `auto_sync` / `delete_after_archive` / `forward_to_json` / `drafts_folder` / `spam_folder` / `source` / `signature_html` / `auto_reply_*` / `first_name` / `last_name` / `emails_json` / `phones_json` / `notified_uid` | Run `npm run db:migrate:remote`, or apply the missing migrations in order (031-035 for 1.3.0 and newer; 036 for 1.6.4) |
+| `D1_ERROR: no such column: archive_imap_bodies` / `archive_key` / `imap_archive_driver` / `auto_sync` / `delete_after_archive` / `forward_to_json` / `drafts_folder` / `spam_folder` / `source` / `signature_html` / `auto_reply_*` / `first_name` / `last_name` / `emails_json` / `phones_json` / `notified_uid` / `automation_ready` | Run `npm run db:migrate:remote`, or apply the missing migrations in order (031-035 for 1.3.0 and newer; 036 for 1.6.4; 037-039 for 1.7.0) |
 | 401 loop after login | `APP_PASSWORD` mismatch, cookie blocked, site not served over HTTPS, or the `sessions` table missing (run `node scripts/migrate.mjs remote --from=012`). On Docker, set `PUBLIC_ORIGIN` to the public HTTPS URL |
+| Signed out after a few idle days | Sessions expire after 3 days without activity (7-day absolute TTL). Sign in again; this is expected |
+| 403 `invalid_origin` / `missing_origin` | A cookie-authenticated mutation must send a same-origin `Origin` header; browsers do. Scripts or API clients that omit it are rejected — send the header, and have server jobs call `/api/cron/notifications` with the secret instead |
 | 500 on every API call | Missing `DB` binding, missing secrets, or missing security tables. On Docker, check `APP_PASSWORD`/`TOKEN_ENC_KEY` and the `/data` volume |
 | OAuth redirect points to localhost on Docker | `PUBLIC_ORIGIN` is unset while the proxy terminates TLS; set it to the public URL |
 | Google OAuth 503 | `GOOGLE_MAIL_CLIENT_ID` / `GOOGLE_MAIL_CLIENT_SECRET` missing |
@@ -47,6 +49,7 @@ description: Common WhelkMail symptoms, likely causes and fixes for accounts, de
 | Sending from a relay fails with `storage_failed` | No working sent-copy destination: connect Google Drive, create the `BUCKET` binding, or pick an IMAP mailbox for Sent/Drafts. The send is aborted before the relay is called |
 | `too_many_recipients` when sending | The relay caps recipients per message (to + cc + bcc combined); Cloudflare Email Service allows 50 |
 | Custom SMTP relay to `smtp.gmail.com` (465/587) or `smtp.mail.yahoo.com:465` fails with `Network connection lost.` | Those hosts drop the connection from Workers before AUTH. Use an app password on a host that accepts the connection, or an HTTP relay |
+| Sending fails with `smtp_unknown` | The SMTP server received the whole message but its final reply was lost, so it may have been sent. Check the Sent folder before retrying to avoid a duplicate |
 
 ## Mail, contacts and automation
 

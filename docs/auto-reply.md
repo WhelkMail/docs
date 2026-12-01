@@ -25,10 +25,10 @@ The body is rich text. `body_html` is sent as the HTML part and `body` is the pl
 
 ## When it runs
 
-- The reply runs for **new inbox messages**. The client-triggered sync handles them as soon as they are mirrored, and the notification cron handles messages that were not seen by a client. The `auto_reply_log` unique key on `(account_id, message_id)` makes a retried chunk harmless.
+- The reply runs for **new inbox messages**. It is queued as a durable task (`automation_tasks`): a definite failure is retried with backoff, and a possibly-delivered send is recorded as `unknown` and never retried, so a message is replied to at most once. The `auto_reply_log` unique key on `(account_id, message_id)` is the final guard.
 - The first sync of an account does not fire a mailbox-wide auto-reply; only mail after that is considered.
 - Mail older than **seven days** is ignored.
-- A sender receives at most **one reply every 24 hours**, even if they send several messages.
+- A sender receives at most **one reply every 24 hours**, even if they send several messages. A `sent` or `unknown` reply counts toward the window, so a possibly-delivered answer does not trigger a second one.
 
 ## Anti-loop and safety rules
 
@@ -46,7 +46,7 @@ Replies carry `Auto-Submitted: auto-replied` and `X-Auto-Response-Suppress: All`
 
 The cron worker is the normal background path. Without it, the responder still runs when a client syncs new inbox mail, but nobody answers while the app is closed. See [PWA and Web Push](pwa-push) and [Deployment](deployment) for the worker setup.
 
-The reply is sent through the receiving account's own SMTP or relay configuration. If that account cannot send, the attempt is recorded as `error` in `auto_reply_log` and no message leaves.
+The reply is sent through the receiving account's own SMTP or relay configuration. If that account cannot send, the attempt is recorded as `error` in `auto_reply_log` (or `unknown` when the message may have been delivered) and is retried later only for a definite error.
 
 ## Related
 

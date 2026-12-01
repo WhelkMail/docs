@@ -17,7 +17,7 @@ WhelkMail is self-hosted: nobody can push an update into your deployment. This g
 
 1. **Get the code.** Update your copy of the repository to the release tag:
    - GitHub fork: open your fork and use **Sync fork → Update branch**, then check that your fork's `main` matches the upstream tag.
-   - Command line: `git fetch --tags && git checkout 1.6.4`.
+   - Command line: `git fetch --tags && git checkout 1.7.0`.
 2. **Deploy.** Choose the target you use:
    - **Workers:** `npm ci && npm run deploy`
    - **Pages:** push to the connected branch, or `npm ci && npm run deploy:pages`
@@ -34,6 +34,10 @@ WhelkMail is self-hosted: nobody can push an update into your deployment. This g
 4. **Reload the app.** A tab left open on the old bundle shows a "reload" notice; after the reload, Settings → System reports the new version.
 
 ## Migrations in recent releases
+
+**1.7.0 adds three database migrations and must be migrated before deploying.** `037_archived_messages.sql` adds the independent archive index (`archived_messages`) and backfills it from the archives already recorded in `imap_messages`; `038_automation_tasks.sql` adds the durable automation queue (`automation_tasks`); `039_automation_ready.sql` adds `imap_sync.automation_ready` and seeds the cursor of mailboxes that were synced but never drained, so the upgrade does not process historical mail. The release keeps storage references when the mirror is pruned, retries failed automations without duplicating a possibly-delivered send, closes an interrupted task as `unknown` instead of resending it, and cleans HTML layout entities (`&zwnj;`, `&#847;`, …) from list snippets. If you are on 1.6.3 or older, apply `036` first.
+
+**1.6.5 does not add a database migration.** A security and reliability hardening release. Sessions now expire after 3 days without activity (7-day absolute), disabling 2FA signs out every session, and cookie-authenticated API calls must carry a same-origin `Origin` header. 2FA codes and login challenges are single-use, recovery codes are consumed atomically and still work if `TOKEN_ENC_KEY` changed, OAuth states are consumed atomically, and login rate limiting counts concurrent failures. A possibly-delivered SMTP send is reported as `smtp_unknown` (check Sent before retrying), archived copies are removed-and-logged or preserved on a UIDVALIDITY reset, and a malformed `TOKEN_ENC_KEY` is reported at startup. If you skipped 1.6.4, apply migration `036` first.
 
 **1.6.4 adds a database migration.** `036_automation_cursor.sql` adds `imap_sync.notified_uid`, the cursor that tracks which messages the automations (filters, forwarding, auto-reply, provider cleanup and push notifications) have already processed. Run `npm run db:migrate:remote` before deploying this release: the new code reads the column on every cron run and answers with a schema error until it exists. Existing mailboxes are seeded at their current top, so the upgrade does not forward or announce historical mail. The release also makes IMAP deletes safe on servers without `UIDPLUS` and fixes automations that could miss mail synced by the UI before the cron ran.
 

@@ -31,7 +31,7 @@ Generate the encryption key with:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-> Changing `TOKEN_ENC_KEY` makes all stored credentials unreadable and invalidates sessions and pending OAuth states. Users must re-enter passwords and reconnect OAuth accounts.
+> Changing `TOKEN_ENC_KEY` makes the stored account credentials and the encrypted TOTP secret unreadable, so users must re-enter passwords, reconnect OAuth accounts and set up 2FA again (existing recovery codes still sign in until then). It does **not** invalidate sessions or pending OAuth states, which use stored token/state hashes and not the key. Back the key up with the database.
 
 ## Optional variables
 

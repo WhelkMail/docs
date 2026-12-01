@@ -10,9 +10,10 @@ WhelkMail is intended for personal or small trusted deployments. This page descr
 ## Authentication
 
 - **Single shared password + optional 2FA:** `APP_PASSWORD` protects the whole deployment. Two-factor authentication (TOTP, RFC 6238) can be enabled in Settings → Security; it is **off by default** and works with any authenticator app. Recovery codes are shown once and stored only as SHA-256 hashes.
-- **Sessions:** random 256-bit session IDs; only their SHA-256 hashes are stored in D1 (`sessions`). TTL is 7 days. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS. Logout revokes the session. Deleting the `sessions` table rows invalidates all sessions.
-- **Brute-force protection:** login and 2FA attempts are rate limited per IP in D1 (10 attempts per 15 minutes, then a 15-minute block).
-- **Origin check:** mutating requests with a foreign `Origin` header are rejected.
+- **Sessions:** random 256-bit session IDs; only their SHA-256 hashes are stored in D1 (`sessions`). The absolute TTL is 7 days and an unused session also expires after 3 days without a request; `last_seen_at` slides on activity. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS. Logout revokes the session, disabling 2FA ends every session, and deleting the `sessions` table rows invalidates all of them.
+- **Brute-force protection:** login and 2FA attempts are rate limited per IP in D1 (10 attempts per 15 minutes, then a 15-minute block). The counter is incremented in SQL so concurrent failures are counted.
+- **Origin check:** mutating requests with a foreign `Origin` header are rejected, and so are cookie-authenticated mutations that send no `Origin` at all. The public login, 2FA and cron endpoints are exempt (no session cookie to ride), and read-only requests are not checked.
+- **2FA replay protection:** a TOTP code is accepted once per time-step, and the signed login challenge is single-use (its nonce is consumed atomically). Recovery codes are consumed atomically and still work if the TOTP secret itself can no longer be decrypted.
 
 ## OAuth
 
@@ -23,7 +24,7 @@ WhelkMail is intended for personal or small trusted deployments. This page descr
 
 - IMAP/SMTP passwords, OAuth refresh tokens and relay API keys are encrypted with AES-256-GCM using `TOKEN_ENC_KEY` (32 raw bytes, base64 encoded).
 - Session/challenge signatures use an HKDF-derived subkey.
-- **Key rotation:** changing `TOKEN_ENC_KEY` makes all stored credentials unreadable and invalidates sessions and pending OAuth states. Users must re-enter passwords and reconnect OAuth accounts.
+- **Key rotation:** changing `TOKEN_ENC_KEY` makes the stored account credentials **and the encrypted TOTP secret** unreadable, so users must re-enter passwords and reconnect OAuth accounts, and 2FA must be set up again (existing recovery codes still work to sign in until then). It does **not** invalidate sessions or pending OAuth states: those use stored token/state hashes and do not depend on the key. Back the key up with the database; changing it without re-encrypting leaves old values unrecoverable.
 
 ## Response headers
 
