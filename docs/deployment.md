@@ -281,6 +281,7 @@ from what is missing. Recent migrations:
 | `033_auto_reply` | vacation responder tables and columns (1.3.0) |
 | `034_rich_signature_autoreply` | signature and auto-reply HTML (1.3.0) |
 | `035_contact_vcard_fields` | structured vCard contact fields (1.3.0) |
+| `036_automation_cursor` | `imap_sync.notified_uid` automation cursor (1.6.4) |
 
 Run `npm run db:migrate:remote` (Cloudflare) or restart the container (Docker).
 To force a starting point on D1:

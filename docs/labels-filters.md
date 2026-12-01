@@ -26,7 +26,7 @@ WhelkMail is label-first: the provider folder view is **off by default**. Enable
 - Standard folders keep their aliases and provider-specific names; custom folders use a stable `c:` key, and non-selectable `\Noselect` parents are hidden.
 - Turning the setting off hides the section, the custom move targets and the custom search scopes, but deletes nothing from the provider or the local database.
 
-Labels and folders are different tools: a label is an app-side, cross-account tag that does not move the message, while a folder move is a server-side `UID COPY`/`EXPUNGE` that other mail clients can see. The target sync still transfers the label assignments through `stable_key`.
+Labels and folders are different tools: a label is an app-side, cross-account tag that does not move the message, while a folder move is a server-side `UID COPY`/`EXPUNGE` (`UID EXPUNGE` when the server supports `UIDPLUS`, otherwise a safe fallback that preserves other clients' `\Deleted` flags) that other mail clients can see. The target sync still transfers the label assignments through `stable_key`.
 
 ## Automatic account labels
 

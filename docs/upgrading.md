@@ -17,7 +17,7 @@ WhelkMail is self-hosted: nobody can push an update into your deployment. This g
 
 1. **Get the code.** Update your copy of the repository to the release tag:
    - GitHub fork: open your fork and use **Sync fork → Update branch**, then check that your fork's `main` matches the upstream tag.
-   - Command line: `git fetch --tags && git checkout 1.6.0`.
+   - Command line: `git fetch --tags && git checkout 1.6.4`.
 2. **Deploy.** Choose the target you use:
    - **Workers:** `npm ci && npm run deploy`
    - **Pages:** push to the connected branch, or `npm ci && npm run deploy:pages`
@@ -34,6 +34,10 @@ WhelkMail is self-hosted: nobody can push an update into your deployment. This g
 4. **Reload the app.** A tab left open on the old bundle shows a "reload" notice; after the reload, Settings → System reports the new version.
 
 ## Migrations in recent releases
+
+**1.6.4 adds a database migration.** `036_automation_cursor.sql` adds `imap_sync.notified_uid`, the cursor that tracks which messages the automations (filters, forwarding, auto-reply, provider cleanup and push notifications) have already processed. Run `npm run db:migrate:remote` before deploying this release: the new code reads the column on every cron run and answers with a schema error until it exists. Existing mailboxes are seeded at their current top, so the upgrade does not forward or announce historical mail. The release also makes IMAP deletes safe on servers without `UIDPLUS` and fixes automations that could miss mail synced by the UI before the cron ran.
+
+**1.6.1, 1.6.2 and 1.6.3 do not add a database migration.** They are fixes and small changes: theme and composer appearance, forwarder-verification notices, the alias recheck, and the deploy/migration bookkeeping that initialises the D1 schema and records applied migrations.
 
 **1.6.0 does not add a database migration.** It adds read/unread actions, a per-device System/Light/Dark theme, and the optional IMAP folder view (`show_imap_folders`, off by default). Custom folders can be listed, created, opened, searched and used as move destinations; enable the view in Settings → General → Layout. The reading pane also gets a Move to menu.
 

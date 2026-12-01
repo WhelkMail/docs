@@ -41,7 +41,7 @@ This page walks through the main request flows between the React client, Pages F
 ## Message actions
 
 1. `POST /api/messages/actions` with `{ ids, action: "delete" | "spam" | "move", target?: "inbox" | "spam" | "trash" | "<custom folder key>" }`.
-2. IMAP messages are grouped by account and folder; one connection copies the UIDs to the target with `UID COPY` and removes them from the source with `UID STORE +FLAGS (\Deleted)` plus `UID EXPUNGE`.
+2. IMAP messages are grouped by account and folder; one connection copies the UIDs to the target with `UID COPY` and removes them from the source with `UID STORE +FLAGS (\Deleted)` plus `UID EXPUNGE` when the server advertises `UIDPLUS`; without it, a plain `EXPUNGE` runs only after clearing and restoring the `\Deleted` flag of the other messages, so other clients' deleted mail is not destroyed.
 3. Delete moves the message to the provider Trash; spam moves it to the `\Junk` folder; not-spam moves it back to Inbox. With the optional folder view enabled, a custom `c:` key is accepted from the list Move to menu (when every selected message belongs to one account) and from the reading pane. Send-only accounts keep the three standard targets.
 4. The D1 mirror is updated and the source/target folders are queued for sync. Moved rows stay in D1 until the target sync transfers labels through `stable_key`, then the source sync prunes them.
 
@@ -101,7 +101,7 @@ This page walks through the main request flows between the React client, Pages F
 
 ## Drafts
 
-- **IMAP:** `APPEND` to the `\Drafts` folder with `\Draft \Seen`; delete with `UID STORE +FLAGS (\Deleted)` + `EXPUNGE`.
+- **IMAP:** `APPEND` to the `\Drafts` folder with `\Draft \Seen`; delete with `UID STORE +FLAGS (\Deleted)` plus `UID EXPUNGE` (or the safe `EXPUNGE` fallback that preserves other clients' `\Deleted` flags when `UIDPLUS` is unavailable).
 - **Relay, `storage_driver = 'drive' | 'r2'`:** the MIME is stored on the object archive (`drafts/<id>.eml`, or `accounts/<id>/drafts/<id>.eml` for R2), metadata in D1 with `folder='draft'`.
 - **Relay, `storage_driver = 'imap'`:** the draft is appended to the Drafts folder of the account in `sent_copy_account_id`, exactly like a draft written from that account.
   - The folder is resolved against the **target** account: its `drafts_folder` first, then the `\Drafts` special-use flag, then known names (`Drafts`, `INBOX.Drafts`, `INBOX/Drafts`, `Bozze`, `INBOX.Bozze`, `Bozza`, `INBOX.Bozza`, `Draft`, `INBOX.Draft`). A missing folder is created with `CREATE` and the append retried.

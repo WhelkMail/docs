@@ -71,9 +71,11 @@ One row per replied message: `id`, `account_id`, `message_id`, `sender_email`, `
 
 ## `imap_sync` and `imap_messages`
 
-`imap_messages` mirrors IMAP message metadata (headers, flags, size, attachment flag, conversation key) in D1. `imap_sync` stores the per-account/per-folder cursor: `uid_validity`, `max_uid`, `min_uid`, `backfill_done`, status, error, counts and last sync time. The `folder` value is a standard alias (`inbox`, `sent`, `draft`, `spam`) or a custom key `c:<URL-encoded IMAP name>`. Custom rows exist only when the optional IMAP folder view is enabled and the folder has been opened or synced.
+`imap_messages` mirrors IMAP message metadata (headers, flags, size, attachment flag, conversation key) in D1. `imap_sync` stores the per-account/per-folder cursor: `uid_validity`, `max_uid`, `notified_uid`, `min_uid`, `backfill_done`, status, error, counts and last sync time. `max_uid` records what the mirror has fetched; `notified_uid` is the automation cursor — the highest UID whose filters, forwarding, auto-reply, provider cleanup and push notification have run — kept separate so a sync started from the UI cannot hide new mail from the cron. The `folder` value is a standard alias (`inbox`, `sent`, `draft`, `spam`) or a custom key `c:<URL-encoded IMAP name>`. Custom rows exist only when the optional IMAP folder view is enabled and the folder has been opened or synced.
 
 The sync is resumable and chunked (40 metadata messages per request, 8 when body archiving is enabled). It reads `UIDNEXT` from `SELECT`, fetches new UIDs above `max_uid`, and backfills older messages through bounded UID windows instead of running `UID SEARCH ALL` on every pass. A sparse mailbox widens the window downwards until it finds an older neighbour; it never falls back to sequence order, which would skip the middle of the mailbox. New-mail detection counts only UIDs above `max_uid`, because a `maxUid+1:*` search includes the highest existing UID even when it is below the range (RFC 3501 §6.4.8). If a folder is marked done but holds fewer rows than the provider (`synced < exists`), the next resume rewinds `min_uid` to `max_uid` and refills the gap; this can re-fetch existing rows once. Each run also refreshes flags for the most recent window, so read/unread changes made by other clients land in D1.
+
+The automations do not use `max_uid`: the cron drains every message between `notified_uid` and the top of the mirror in batches, so a UI-triggered sync that advances `max_uid` first does not skip forwarding, auto-reply, cleanup or notifications, and a burst larger than one sync chunk is not left behind.
 
 A folder synced in `partial` state keeps receiving backfill chunks after a short retry interval, independently of the 60-second refresh of new mail. A row in `imap_sync_locks` (with a 5-minute expiry and an owner token) prevents two Workers isolates from running the same folder at the same time; the owner renews the expiry during long phases and only the owner can release it. Expired locks are removed by the cron worker. If the lock table or owner column is missing the sync still runs unlocked.
 
@@ -105,7 +107,7 @@ R2/S3 requires a bound `BUCKET` (R2 on Cloudflare, `S3_*` on Docker); Drive requ
 
 ## `push_subscriptions` and `push_prefs`
 
-`push_subscriptions` stores Web Push endpoints and their `p256dh`/`auth` keys. Subscriptions are installation-wide, not account-scoped. `push_prefs` stores per-account notification preferences: `enabled` and `folders_json` (default `["inbox"]`). The cron endpoint reads these tables, syncs the selected folders and sends notifications for messages above the previous `max_uid`.
+`push_subscriptions` stores Web Push endpoints and their `p256dh`/`auth` keys. Subscriptions are installation-wide, not account-scoped. `push_prefs` stores per-account notification preferences: `enabled` and `folders_json` (default `["inbox"]`). The cron endpoint reads these tables, syncs the selected folders and sends notifications for messages above the automation cursor (`imap_sync.notified_uid`), not `max_uid`, so mail a client already synced before the cron ran still notifies.
 
 ## `forward_log` and `deletion_log`
 
