@@ -78,7 +78,7 @@ DELETE FROM sessions;
 
 ## Known security limitations
 
-- The reply alias comes from headers that aren't signed. Forwarding headers only count when the receiving server's topmost `Authentication-Results` reports a passing DKIM signature for the domain, which stops a forged header on mail delivered straight to the inbox. A receiving server that adds no `Authentication-Results` of its own, or a genuinely signed message replayed with a forwarding header, can still mislead it. The address is always limited to the relay's exact domain and is shown in the From field before sending.
+- The reply alias comes from headers that aren't signed. Forwarding headers only count when the receiving server's topmost `Authentication-Results` reports a passing DKIM signature for the domain, which stops a forged header on mail delivered straight to the inbox. A receiving server that adds no `Authentication-Results` of its own, or a genuinely signed message replayed with a forwarding header, can still mislead it. For mail that shows signs of Cloudflare Email Routing, a forwarder rule tightens this: received by Gmail, Yahoo or Infomaniak it must pass Cloudflare's checks, including that the alias's domain matches the envelope sender the receiving server attests, and any other receiving provider fails closed. The address is always limited to the relay's exact domain and is shown in the From field before sending.
 - Provider error details are returned to the authenticated admin to help with IMAP/SMTP setup. Generic API errors carry a stable `code`; only authenticated administrators see provider details.
 - There is no audit log.
 

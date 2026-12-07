@@ -49,7 +49,7 @@ A failed send is recorded as `failed` only when the provider answered with a ref
 
 A relay with **Send from any address on this domain** (`accounts.relay_any_address`) can answer as the address the message was actually sent to, as long as it is on the account's exact domain. This makes a forwarding domain work with one account instead of one per address.
 
-The alias is chosen from trusted forwarding headers first, then To/Cc, and only when the receiving server's topmost `Authentication-Results` vouches for the domain. The address is shown in the From field before sending and can be switched back. See [Mail flows → Reply](mail-flows#reply) for the full rules.
+The alias is chosen from trusted forwarding headers first, then To/Cc, and only when the receiving server's topmost `Authentication-Results` vouches for the domain. For mail that shows signs of Cloudflare Email Routing, the receiving server must also pass Cloudflare's forwarder checks: recognised receivers are Gmail, Yahoo and Infomaniak, and any other receiving provider fails closed. The address is shown in the From field before sending and can be switched back. See [Mail flows → Reply](mail-flows#reply) for the full rules.
 
 ## Drafts
 

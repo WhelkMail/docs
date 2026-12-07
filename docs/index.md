@@ -51,6 +51,7 @@ Connect Gmail, Outlook, iCloud, Fastmail, Yahoo or a custom domain and get a fam
 - Password, app-password, Google OAuth2 and Microsoft OAuth2 (XOAUTH2) authentication.
 - Sending through each account's own SMTP server.
 - Replies from the right address, including forwarding domains and relay accounts that send from any address on their domain.
+- Cloudflare Email Routing forwards are verified from the receiving server's hop before their alias is used, for Gmail, Yahoo and Infomaniak mailboxes; other receiving providers fail closed.
 - Send-only "relay" accounts for domains without SMTP, with sent copies and drafts stored on Google Drive, R2/S3 or an existing IMAP mailbox.
 - Optional archive and provider cleanup for IMAP.
 
